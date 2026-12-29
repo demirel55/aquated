@@ -244,7 +244,7 @@ async function getToken(){
  return auth.access
 }
 function loginPage(note=''){
- document.body.className='';$('back').className='';$('app').innerHTML='<div class="glass stack" style="width:min(97%,470px);margin:auto;padding:1.5em">'+brand+'<h2>Teacher sign-in</h2><p>Load your four oceans. Students don’t need accounts.</p><form class="stack" id="enterForm" autocomplete="off"><label for="teacherEmail">Teacher email</label><input id="teacherEmail" type="email" required autocomplete="off"><label for="teacherPassword">AquaTED password</label><input id="teacherPassword" type="password" required autocomplete="off"><button id="loginBtn" class="primary" type="submit">Sign in</button></form><p id="entryNote" role="status" class="amber"></p>'+btn('Try practice mode','previewOnly()')+'<small>Practice resets when closed. On a school computer, use a private window and sign out after class.</small></div>';
+ document.body.className='';$('back').className='';$('app').innerHTML='<div class="glass stack" style="width:min(97%,470px);margin:auto;padding:1.5em">'+brand+'<h2>Teacher sign-in</h2><p>Load your four oceans. <a class="aqua" href="student.html">Student pilot ↗</a></p><form class="stack" id="enterForm" autocomplete="off"><label for="teacherEmail">Teacher email</label><input id="teacherEmail" type="email" required autocomplete="off"><label for="teacherPassword">AquaTED password</label><input id="teacherPassword" type="password" required autocomplete="off"><button id="loginBtn" class="primary" type="submit">Sign in</button></form><p id="entryNote" role="status" class="amber"></p>'+btn('Try practice mode','previewOnly()')+'<small>Practice resets when closed. On a school computer, use a private window and sign out after class.</small></div>';
  $('entryNote').textContent=note;
  $('enterForm').onsubmit=async e=>{
   e.preventDefault();if($('loginBtn').disabled)return;
@@ -548,7 +548,38 @@ function roster(){show('Creature lab · '+room().kids.filter(p=>p.ready).length+
 function book(j){let p={s:j,c:j,p:3},l=idx<0?0:level();show('Creature book','<div class="stack"><div class="row center">'+species.map((n,k)=>btn(n,'book('+k+')',j===k?'selected':'')).join('')+'</div><div class="grid three">'+[0,4,9].map((v,k)=>'<div class="box center"><div class="caps">Level '+(v+1)+'</div><div class="preview" style="'+(v>l?'filter:brightness(0) opacity(.56)':'')+'">'+pet(p,v)+'</div>'+(v>l?'Mystery form':v===9?legends[j]:stages[v])+'<br><small>'+limits[v]+' XP</small></div>').join('')+'</div><p>Earn XP together. Every new level adds a visual upgrade and gives everyone 3 pearls to spend. Each species has a secret final name.</p></div>',true)}
 function shop(c){shopColor=c;let p=room().kids[person];show('Pearl shop · '+esc(displayName(person))+' · '+p.coins+' pearls','<div class="stack"><div class="row center">'+itemColors.map((v,j)=>btn(v,'shop('+j+')',j===c?'selected':'')).join('')+'</div><div class="grid five">'+range(10).map(j=>{let n=c*10+j+1,owned=p.owned.includes(n);return btn(pet({...p,w:n},level())+itemNames[j]+'<small>'+(p.w===n?'Wearing':owned?'Equip':price(n)+' pearls')+'</small>','wear('+n+')','tile '+(p.w===n?'selected':''),!owned&&p.coins<price(n)?'disabled':'')}).join('')+'</div><p>Tap a new item to buy and wear it. Owned items are free to reuse. One accessory at a time.</p><div class="row">'+btn('Remove accessory','wear(0)')+btn('Return to companion','profile(person)')+'</div></div>',true)}
 function wear(n){const p=room().kids[person];if(n===p.w)return;let cost=n&&!p.owned.includes(n)?price(n):0;if(cost>p.coins)return;snapshot();if(cost){p.coins-=cost;p.owned.push(n)}p.w=n;commit();render();chime();shop(shopColor)}
-function tools(){show('Teacher tools','<div class="stack"><div class="caps">Classroom</div><div class="grid three">'+btn('Timer','timerUI()')+btn('English challenge','timerUI(true)')+btn('Pick a swimmer','picker()')+btn('Pairs & teams','groupOptions()')+btn('Secret Student','secretUI()')+btn('Who’s here?','presentUI()')+'</div><div class="row nameTools">'+(namesVisible?btn('Class names','classNames()','primary'):'')+btn(namesVisible?'Hide names':'Show names','toggleClassNames()')+'</div><div class="caps">Aquarium</div><div class="grid three">'+btn('Creature lab','roster()','primary')+btn('Creature book','book(0)')+btn('Missions','mission()')+btn('Weekly report','report()')+btn('First dive','intro(course)')+btn('Teacher guide','guide()')+'</div><div class="caps">Display</div><div class="row">'+btn('Sound '+(sound?'on':'off'),'sound=!sound;chime();tools()')+btn('Full screen','full()')+btn('Progress check','saveInfo()')+btn('Sign out','askExit()')+btn('Ocean map','go(-1)')+'</div><small>Tap a companion to give pearls or visit the shop. Keep teacher tools under your control on a shared screen.</small></div>')}
+function pilotView(){
+ if(!auth||mode!=='live')return;
+ show('Student pilot','<div class="stack center"><div class="caps">ReefPilot · Fictional student</div><div class="preview" id="demoPet"></div><h3 id="demoName"></h3><div id="demoInfo" class="amber">Checking the test aquarium…</div><p>This test creature lives outside the four classes. Watch it change here while you customise it on your phone.</p><div class="row center"><a class="aqua" href="student.html" target="_blank" rel="noopener">Student sign-in ↗</a>'+btn('Refresh','pilotView()')+btn('Replace password','askPilotKey()')+'</div></div>');
+ const box=$('demoInfo');
+ async function refresh(){
+  if(!auth||box!==$('demoInfo'))return;
+  try{
+   const x=await callApi('/rest/v1/rpc/aquated_pilot','POST',{op:'teacher',arg:{}},await getToken());
+   if(box!==$('demoInfo')||!auth)return;
+   if(!x.look)throw Error();
+   $('demoPet').innerHTML=pet(x.look,Math.min(9,Math.floor(x.wins/3)));
+   $('demoName').textContent=names[x.look.n]+' · '+species[x.look.s]+' · '+itemName(x.look.w);
+   box.textContent=x.pearls+' pearls · '+(x.done?'Challenge complete':'Challenge ready')+' · '+x.wins+' wins'
+  }catch(e){box.textContent='Could not check the test reef. Trying again…'}
+  if(box===$('demoInfo'))setTimeout(refresh,10000)
+ }
+ refresh()
+}
+function askPilotKey(){
+ show('Replace the test password?','<p>This signs ReefPilot out on all devices. Only continue on a private screen. The new password will appear once.</p><div class="row">'+btn('Cancel','pilotView()')+btn('Replace password','pilotKey(this)','gold')+'</div>')
+}
+async function pilotKey(b){
+ if(!auth||b.disabled)return;
+ b.disabled=true;
+ try{
+  const x=await callApi('/rest/v1/rpc/aquated_pilot','POST',{op:'renew',arg:{}},await getToken());
+  if(!auth||!b.isConnected)return;
+  if(!x.password)throw Error();
+  show('ReefPilot','<p>Keep this test password private. Save it before closing.</p><input class="wide" readonly value="'+esc(x.password)+'" onclick="this.select()"><br><br>'+btn('Done','pilotView()'))
+ }catch(e){if(b.isConnected){b.disabled=false;msg('Password change unconfirmed. Try again.')}}
+}
+function tools(){show('Teacher tools','<div class="stack"><div class="caps">Classroom</div><div class="grid three">'+btn('Timer','timerUI()')+btn('English challenge','timerUI(true)')+btn('Pick a swimmer','picker()')+btn('Pairs & teams','groupOptions()')+btn('Secret Student','secretUI()')+btn('Who’s here?','presentUI()')+'</div><div class="row nameTools">'+(namesVisible?btn('Class names','classNames()','primary'):'')+btn(namesVisible?'Hide names':'Show names','toggleClassNames()')+'</div><div class="caps">Aquarium</div><div class="grid three">'+btn('Creature lab','roster()','primary')+btn('Creature book','book(0)')+btn('Missions','mission()')+btn('Weekly report','report()')+btn('First dive','intro(course)')+btn('Teacher guide','guide()')+(mode==='live'?btn('Student pilot','pilotView()','gold'):'')+'</div><div class="caps">Display</div><div class="row">'+btn('Sound '+(sound?'on':'off'),'sound=!sound;chime();tools()')+btn('Full screen','full()')+btn('Progress check','saveInfo()')+btn('Sign out','askExit()')+btn('Ocean map','go(-1)')+'</div><small>Tap a companion to give pearls or visit the shop. Keep teacher tools under your control on a shared screen.</small></div>')}
 function timeLabel(){let s=clockEnd?Math.max(0,Math.ceil((clockEnd-Date.now())/1000)):paused;return s?String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):'Timer'}
 function timerUI(en=false){show('Class timer','<div class="stack center">'+(clockEnd||paused?'<div class="hero" id="largeClock">'+timeLabel()+'</div><div class="row center">'+btn(clockEnd?'Pause':'Resume','toggleTime()')+btn('Stop','startTime(0)')+'</div>':'')+'<div class="row center">'+btn('Regular','timerUI(false)',en?'':'selected')+btn('English only','timerUI(true)',en?'selected':'')+'</div><div class="grid three">'+[15,30,45,60,90,120,180,300,600,900,1200,2400].map(n=>btn(n<60?n+' sec':n/60+' min','startTime('+n+','+en+')')).join('')+'</div><small>Choose a duration to start. The class timer resets when you leave this ocean.</small></div>')}
 function startTime(n,en=false){clockEnd=n?Date.now()+n*1000:0;paused=0;english=n?en:false;dismiss();render()}
